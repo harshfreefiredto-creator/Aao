@@ -1,0 +1,196 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Global Hardened Helpers ----
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email == 'harshtiwaripalamu2010@gmail.com' &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() ||
+        (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    // ---- Schema Validation Helpers ----
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        (!('accountCode' in data) || (data.accountCode is string && data.accountCode.size() <= 40)) &&
+        data.role in ['user', 'admin'] &&
+        data.active is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidUserAssetFile(data) {
+      return data.category in ['date', 'year'] &&
+        data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 180 &&
+        data.sizeBytes is int && data.sizeBytes >= 0 && data.sizeBytes <= 524288000 &&
+        data.sha256 is string && data.sha256.size() <= 128 &&
+        data.localPath is string && data.localPath.size() >= 1 && data.localPath.size() <= 400 &&
+        data.applied is bool &&
+        data.version is int && data.version >= 1 && data.version <= 100000 &&
+        data.source in ['local', 'catalog'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAssetBundle(data) {
+      return data.category in ['date', 'year'] &&
+        data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 180 &&
+        data.version is int && data.version >= 1 && data.version <= 100000 &&
+        data.sizeBytes is int && data.sizeBytes >= 0 && data.sizeBytes <= 524288000 &&
+        data.sha256 is string && data.sha256.size() <= 128 &&
+        data.status in ['active', 'archived'] &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 300)) &&
+        data.uploadedBy is string && data.uploadedBy.size() >= 1 && data.uploadedBy.size() <= 128 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidUploadHistory(data) {
+      return data.action in ['UPLOAD', 'REPLACE', 'DELETE', 'USER_CREATED', 'USER_UPDATED', 'USER_STATUS'] &&
+        data.category in ['date', 'year', 'user'] &&
+        data.targetName is string && data.targetName.size() >= 1 && data.targetName.size() <= 180 &&
+        data.version is int && data.version >= 0 && data.version <= 100000 &&
+        data.sizeBytes is int && data.sizeBytes >= 0 && data.sizeBytes <= 524288000 &&
+        data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128 &&
+        data.actorEmail is string && data.actorEmail.size() >= 3 && data.actorEmail.size() <= 160 &&
+        data.details is string && data.details.size() <= 300 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    // ---- 1. Admin Role Registry (managed server-side / Firebase Console) ----
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && request.auth.uid == adminUid;
+      allow list, create, update, delete: if false;
+    }
+
+    // ---- 2. User Profiles & Access Control (PII isolated to owner or admin) ----
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        incoming().keys().hasAll(['userId', 'displayName', 'email', 'role', 'active', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'email', 'accountCode', 'role', 'active', 'createdAt', 'updatedAt']) &&
+        isValidUserProfile(incoming()) &&
+        (
+          (request.auth.uid == userId &&
+            incoming().userId == request.auth.uid &&
+            incoming().role == 'user' &&
+            incoming().active == true) ||
+          (isAdmin() && incoming().userId == userId)
+        );
+
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          (request.auth.uid == userId &&
+            incoming().role == existing().role &&
+            incoming().active == existing().active &&
+            incoming().email == existing().email &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'accountCode', 'updatedAt'])) ||
+          (isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'accountCode', 'role', 'active', 'updatedAt']))
+        );
+
+      allow delete: if isAdmin() && isValidId(userId);
+
+      // ---- 2a. User-Owned Local File Records ----
+      match /files/{fileId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(fileId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidId(fileId) &&
+          request.auth.uid == userId &&
+          incoming().keys().hasAll(['category', 'fileName', 'sizeBytes', 'sha256', 'localPath', 'applied', 'version', 'source', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['category', 'fileName', 'sizeBytes', 'sha256', 'localPath', 'applied', 'version', 'source', 'createdAt', 'updatedAt']) &&
+          isValidUserAssetFile(incoming());
+
+        allow update: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidId(fileId) &&
+          isValidUserAssetFile(incoming()) &&
+          request.auth.uid == userId &&
+          incoming().category == existing().category &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['fileName', 'sizeBytes', 'sha256', 'localPath', 'applied', 'version', 'source', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(fileId) && request.auth.uid == userId;
+      }
+    }
+
+    // ---- 3. Shared Admin Asset Catalog (non-PII bundle metadata) ----
+    match /asset_catalog/{assetId} {
+      allow get: if isSignedIn() && isValidId(assetId) && (existing().status == 'active' || isAdmin());
+      allow list: if isSignedIn() && (existing().status == 'active' || isAdmin());
+
+      allow create: if isAdmin() &&
+        isValidId(assetId) &&
+        incoming().uploadedBy == request.auth.uid &&
+        incoming().keys().hasAll(['category', 'fileName', 'version', 'sizeBytes', 'sha256', 'status', 'uploadedBy', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['category', 'fileName', 'version', 'sizeBytes', 'sha256', 'status', 'notes', 'uploadedBy', 'createdAt', 'updatedAt']) &&
+        isValidAssetBundle(incoming());
+
+      allow update: if isAdmin() &&
+        isValidId(assetId) &&
+        isValidAssetBundle(incoming()) &&
+        incoming().category == existing().category &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['fileName', 'version', 'sizeBytes', 'sha256', 'status', 'notes', 'uploadedBy', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(assetId);
+    }
+
+    // ---- 4. Immutable Admin Audit & Upload History ----
+    match /upload_history/{historyId} {
+      allow get: if isAdmin() && isValidId(historyId);
+      allow list: if isAdmin();
+
+      allow create: if isAdmin() &&
+        isValidId(historyId) &&
+        incoming().actorUid == request.auth.uid &&
+        incoming().keys().hasAll(['action', 'category', 'targetName', 'version', 'sizeBytes', 'actorUid', 'actorEmail', 'details', 'createdAt']) &&
+        incoming().keys().hasOnly(['action', 'category', 'targetName', 'version', 'sizeBytes', 'actorUid', 'actorEmail', 'details', 'createdAt']) &&
+        isValidUploadHistory(incoming());
+
+      allow update, delete: if false;
+    }
+  }
+}

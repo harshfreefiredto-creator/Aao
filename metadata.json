@@ -1,0 +1,6 @@
+{
+  "name": "Asset Injector",
+  "description": "Manage, validate, version, and organize Date and Year asset bundles with a floating overlay controller and Firebase-backed admin sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

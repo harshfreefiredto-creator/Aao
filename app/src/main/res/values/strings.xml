@@ -1,0 +1,27 @@
+<resources>
+    <string name="app_name">Asset Injector</string>
+    <string name="app_tagline">Secure bundle manager &amp; floating controller</string>
+    <string name="overlay_channel_name">Floating Controller</string>
+    <string name="overlay_channel_description">Keeps the Asset Injector floating toggle window active when enabled.</string>
+    <string name="overlay_notification_title">Asset Injector Overlay Active</string>
+    <string name="overlay_notification_text">Tap to return to the dashboard or stop the floating window.</string>
+    <string name="overlay_action_stop">Close Overlay</string>
+    <string name="login_subtitle">Sign in with your authorized Google account to sync asset catalogs, manage Date &amp; Year bundles, and control the floating overlay.</string>
+    <string name="login_google_button">Continue with Google</string>
+    <string name="login_console_note">Note: This environment provisions Google Sign-In &amp; Cloud Firestore. Configure Email/Password Auth or Firebase Storage in the Firebase Console if required.</string>
+    <string name="nav_dashboard">Home</string>
+    <string name="nav_date">Date</string>
+    <string name="nav_year">Year</string>
+    <string name="nav_folders">Folders</string>
+    <string name="nav_admin">Admin</string>
+    <string name="overlay_permission_title">Allow Floating Window?</string>
+    <string name="overlay_permission_message">Asset Injector uses Android\'s "Display over other apps" permission solely to show the draggable DATE &amp; YEAR control bar you launch manually. You can minimize or close it anytime.</string>
+    <string name="overlay_permission_grant">Open Settings</string>
+    <string name="overlay_permission_cancel">Not Now</string>
+    <string name="safe_storage_notice">Files are validated and stored strictly inside Asset Injector\'s app-owned storage directory (or a SAF folder you select). This app never modifies other applications\' private directories.</string>
+    <string name="floating_header">ASSET INJECTOR</string>
+    <string name="floating_label_date">DATE</string>
+    <string name="floating_label_year">YEAR</string>
+    <string name="floating_turn_on">ON</string>
+    <string name="floating_turn_off">OFF</string>
+</resources>

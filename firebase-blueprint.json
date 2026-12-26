@@ -1,0 +1,220 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account record with role and activation state managed by admins.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID or pre-provisioned account identifier."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name for the account."
+        },
+        "email": {
+          "type": "string",
+          "description": "User email address (PII - owner or admin read only)."
+        },
+        "accountCode": {
+          "type": "string",
+          "description": "Optional short User ID badge shown in Login and Admin lists."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "admin"],
+          "description": "Role assignment enforced by security rules."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether this account is active or deactivated by an admin."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "displayName", "email", "role", "active", "createdAt", "updatedAt"]
+    },
+    "UserAssetFile": {
+      "title": "UserAssetFile",
+      "description": "User-imported Date or Year bundle stored in app-owned storage.",
+      "type": "object",
+      "properties": {
+        "category": {
+          "type": "string",
+          "enum": ["date", "year"],
+          "description": "Asset bundle category."
+        },
+        "fileName": {
+          "type": "string",
+          "description": "Sanitized original filename preserved inside app-owned storage."
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "description": "File size in bytes."
+        },
+        "sha256": {
+          "type": "string",
+          "description": "Hex SHA-256 digest verifying integrity."
+        },
+        "localPath": {
+          "type": "string",
+          "description": "App-owned directory path where the file is stored."
+        },
+        "applied": {
+          "type": "boolean",
+          "description": "Whether this file is currently staged/applied by its toggle."
+        },
+        "version": {
+          "type": "integer",
+          "description": "Numeric version tracking revisions."
+        },
+        "source": {
+          "type": "string",
+          "enum": ["local", "catalog"],
+          "description": "Whether imported via SAF picker or synced from catalog metadata."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["category", "fileName", "sizeBytes", "sha256", "localPath", "applied", "version", "source", "createdAt", "updatedAt"]
+    },
+    "AssetBundle": {
+      "title": "AssetBundle",
+      "description": "Admin-managed Date or Year catalog bundle with version control.",
+      "type": "object",
+      "properties": {
+        "category": {
+          "type": "string",
+          "enum": ["date", "year"],
+          "description": "Bundle category."
+        },
+        "fileName": {
+          "type": "string",
+          "description": "Sanitized bundle filename."
+        },
+        "version": {
+          "type": "integer",
+          "description": "Incrementing bundle version number."
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "description": "Bundle size in bytes."
+        },
+        "sha256": {
+          "type": "string",
+          "description": "SHA-256 integrity checksum."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "archived"],
+          "description": "Catalog visibility status."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional release notes for this version."
+        },
+        "uploadedBy": {
+          "type": "string",
+          "description": "UID of the admin who published or replaced this bundle."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["category", "fileName", "version", "sizeBytes", "sha256", "status", "uploadedBy", "createdAt", "updatedAt"]
+    },
+    "UploadHistoryEntry": {
+      "title": "UploadHistoryEntry",
+      "description": "Immutable admin audit log entry for uploads, replacements, deletions, and account changes.",
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": ["UPLOAD", "REPLACE", "DELETE", "USER_CREATED", "USER_UPDATED", "USER_STATUS"],
+          "description": "Action type performed."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["date", "year", "user"],
+          "description": "Domain category affected."
+        },
+        "targetName": {
+          "type": "string",
+          "description": "Affected filename or account label."
+        },
+        "version": {
+          "type": "integer",
+          "description": "Relevant bundle version (0 for user actions)."
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "description": "Relevant file size in bytes (0 for user actions)."
+        },
+        "actorUid": {
+          "type": "string",
+          "description": "UID of the admin performing the action."
+        },
+        "actorEmail": {
+          "type": "string",
+          "description": "Email of the admin performing the action."
+        },
+        "details": {
+          "type": "string",
+          "description": "Short summary of the change."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["action", "category", "targetName", "version", "sizeBytes", "actorUid", "actorEmail", "details", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": "UserProfile",
+      "description": "Server-managed admin registry checked by security rules."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles and active/inactive access status (PII restricted to owner and admins)."
+    },
+    "/users/{userId}/files/{fileId}": {
+      "schema": { "$ref": "#/entities/UserAssetFile" },
+      "description": "Per-user imported Date and Year file records stored in app-owned storage."
+    },
+    "/asset_catalog/{assetId}": {
+      "schema": { "$ref": "#/entities/AssetBundle" },
+      "description": "Admin-published Date and Year bundle catalog with version control."
+    },
+    "/upload_history/{historyId}": {
+      "schema": { "$ref": "#/entities/UploadHistoryEntry" },
+      "description": "Immutable admin upload and user-management audit history."
+    }
+  }
+}
